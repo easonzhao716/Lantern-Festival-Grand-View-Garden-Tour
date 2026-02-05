@@ -1,0 +1,2078 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>元宵云游大观园</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif;
+        }
+        
+        body {
+            background-color: #f9f5e9;
+            color: #333;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+        
+        /* 语言切换按钮 */
+        .language-switcher {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+        
+        .language-btn {
+            background-color: #d32f2f;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        
+        .language-btn:hover {
+            background-color: #b71c1c;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        
+        /* 加载动画 */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #f9f5e9 0%, #fff3e0 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease;
+        }
+        
+        .loading-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 5px solid rgba(255, 152, 0, 0.2);
+            border-radius: 50%;
+            border-top-color: #ff9800;
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+            color: #d32f2f;
+            font-size: 1.2rem;
+            margin-top: 10px;
+        }
+        
+        /* 标题部分 */
+        .header {
+            background-color: white;
+            padding: 20px 0;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            border-bottom: 4px solid #d32f2f;
+            margin-bottom: 20px;
+            position: relative;
+        }
+        
+        .header h1 {
+            color: #d32f2f;
+            font-size: 2.4rem;
+            margin-bottom: 5px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+        
+        .header h2 {
+            color: #555;
+            font-size: 1.2rem;
+            font-weight: normal;
+        }
+        
+        /* 进度条 */
+        .progress-container {
+            max-width: 1200px;
+            margin: 0 auto 15px;
+            padding: 0 20px;
+        }
+        
+        .progress-bar {
+            height: 8px;
+            background-color: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff9800, #ff5722);
+            width: 0%; /* 初始为0%，全部待解锁 */
+            transition: width 0.5s ease;
+        }
+        
+        .progress-text {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+        
+        /* 主内容区域 */
+        .main-container {
+            display: flex;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+            gap: 30px;
+            min-height: 600px;
+        }
+        
+        /* 左侧地图区域 - 固定尺寸，不随右侧内容变化 */
+        .left-panel {
+            width: 600px; /* 固定宽度 */
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            flex-shrink: 0; /* 防止压缩 */
+        }
+        
+        /* 地图容器 */
+        .map-container {
+            width: 100%; /* 继承父容器宽度 */
+            height: 600px; /* 固定高度，确保正方形 */
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+            background-color: white;
+            position: relative;
+            border: 8px solid white;
+        }
+        
+        .static-map {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            background-color: #f5f5f5;
+            border-radius: 8px;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+        
+        /* 景点热点区域 - 按新坐标设置 */
+        .location-hotspot {
+            position: absolute;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background-color: rgba(255, 152, 0, 0.85);
+            border: 2px solid white;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            box-shadow: 0 4px 15px rgba(255, 152, 0, 0.5);
+            z-index: 100;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        .location-hotspot .location-icon {
+            font-size: 12px;
+            margin-bottom: 2px;
+        }
+        
+        .location-hotspot .location-name {
+            font-size: 10px;
+            line-height: 1.2;
+        }
+        
+        .location-hotspot::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            animation: pulse 2s infinite;
+            pointer-events: none;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+        
+        .location-hotspot:hover {
+            transform: scale(1.3);
+            background-color: rgba(255, 152, 0, 0.95);
+            box-shadow: 0 6px 20px rgba(255, 152, 0, 0.7);
+        }
+        
+        .location-hotspot.selected {
+            background-color: rgba(211, 47, 47, 0.9);
+            transform: scale(1.35);
+            z-index: 200;
+            animation: selectedPulse 1.5s infinite alternate;
+        }
+        
+        @keyframes selectedPulse {
+            from { box-shadow: 0 0 0 0 rgba(211, 47, 47, 0.4); }
+            to { box-shadow: 0 0 0 8px rgba(211, 47, 47, 0); }
+        }
+        
+        .location-hotspot.unlocked {
+            background-color: rgba(76, 175, 80, 0.85);
+        }
+        
+        .location-hotspot.unlocked:hover {
+            background-color: rgba(76, 175, 80, 0.95);
+        }
+        
+        /* 热点位置坐标 - 已修改潇湘馆和秋爽斋的坐标 */
+        #hotspot-daguanlou {
+            top: 3%;
+            left: 45%;
+        }
+        
+        #hotspot-yihongyuan {
+            top: 70%;
+            left: 23%;
+        }
+        
+        #hotspot-xiaoxiangguan {
+            top: 65%;  /* 修改为：从70%改为65% */
+            left: 43%; /* 修改为：从45%改为43% */
+        }
+        
+        #hotspot-hengwuyuan {
+            top: 13%;
+            left: 85%;
+        }
+        
+        #hotspot-daoxiangcun {
+            top: 55%;
+            left: 80%;
+        }
+        
+        #hotspot-qiushuangzhai {
+            top: 73%;  /* 修改为：从75%改为73% */
+            left: 60%; /* 修改为：从65%改为60% */
+        }
+        
+        /* 弹出式互动卡片 */
+        .popup-card {
+            display: none;
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            width: 300px;
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+            border-top: 6px solid #ff9800;
+            overflow: hidden;
+            animation: slideInRight 0.3s ease-out;
+        }
+        
+        @keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .popup-card.active {
+            display: block;
+        }
+        
+        .popup-header {
+            background: linear-gradient(135deg, #ff9800, #ff5722);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .popup-header h3 {
+            font-size: 1.3rem;
+            margin: 0;
+        }
+        
+        .close-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: background-color 0.3s;
+        }
+        
+        .close-btn:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+        
+        .popup-content {
+            padding: 20px;
+        }
+        
+        .location-info {
+            margin-bottom: 15px;
+        }
+        
+        .info-item {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: flex-start;
+        }
+        
+        .info-item strong {
+            min-width: 65px;
+            color: #555;
+            font-weight: 600;
+        }
+        
+        .info-item span {
+            color: #333;
+            flex: 1;
+        }
+        
+        .features {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+        }
+        
+        .feature-tag {
+            background-color: #ffecb3;
+            color: #e65100;
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .action-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+        
+        .explore-btn {
+            background-color: #ff9800;
+            color: white;
+        }
+        
+        .explore-btn:hover {
+            background-color: #f57c00;
+            transform: translateY(-2px);
+        }
+        
+        .close-popup-btn {
+            background-color: #f5f5f5;
+            color: #666;
+        }
+        
+        .close-popup-btn:hover {
+            background-color: #e0e0e0;
+        }
+        
+        /* 右侧信息面板 */
+        .info-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 0; /* 防止内容溢出 */
+        }
+        
+        /* 学科知识面板 */
+        .knowledge-card {
+            background-color: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            border-left: 6px solid;
+            transition: transform 0.3s ease;
+            flex: 1;
+        }
+        
+        .knowledge-card:hover {
+            transform: translateY(-3px);
+        }
+        
+        .geography-card {
+            border-left-color: #ffd54f;
+            background-color: #fffde7;
+        }
+        
+        .biology-card {
+            border-left-color: #ffb74d;
+            background-color: #fff3e0;
+        }
+        
+        .literature-card {
+            border-left-color: #ff9800;
+            background-color: #ffecb3;
+        }
+        
+        .card-title {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .card-content {
+            font-size: 0.95rem;
+            color: #555;
+            line-height: 1.6;
+        }
+        
+        .card-content p {
+            margin-bottom: 10px;
+        }
+        
+        /* 初始元宵灯谜卡片 - 在知识卡片下方 */
+        .lantern-riddle-card.initial {
+            background-color: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            border-left: 6px solid #f57c00;
+            background-color: #fff8e1;
+            width: 100%; /* 与知识卡片同宽 */
+        }
+        
+        /* 移动后的元宵灯谜卡片 - 现在在左侧面板中，地图下方 */
+        .lantern-riddle-card.moved {
+            width: 100%; /* 与地图同宽 */
+            background-color: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+            border-left: 6px solid #f57c00;
+            background-color: #fff8e1;
+            margin-top: 0; /* 已在地图下方，无需额外间距 */
+        }
+        
+        .riddle-title {
+            font-size: 1.4rem;
+            margin-bottom: 15px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .riddle-content {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .current-riddle-info {
+            font-size: 1rem;
+            color: #666;
+            padding: 8px 12px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 8px;
+            display: none;
+        }
+        
+        .current-riddle-info.active {
+            display: block;
+        }
+        
+        .riddle-question-container {
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 2px dashed #ffb74d;
+        }
+        
+        .riddle-question {
+            font-size: 1.3rem;
+            color: #d32f2f;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        
+        .riddle-hint {
+            font-size: 0.9rem;
+            color: #666;
+            text-align: center;
+            font-style: italic;
+        }
+        
+        .riddle-answer-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+        
+        #riddle-answer {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #ffb74d;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+        
+        #riddle-answer:focus {
+            outline: none;
+            border-color: #ff9800;
+            box-shadow: 0 0 0 3px rgba(255, 152, 0, 0.2);
+        }
+        
+        #submit-answer {
+            padding: 12px 30px;
+            background-color: #ff9800;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+        
+        #submit-answer:hover {
+            background-color: #f57c00;
+            transform: translateY(-2px);
+        }
+        
+        .result-message {
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 10px;
+            font-weight: bold;
+            text-align: center;
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .success {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #a5d6a7;
+        }
+        
+        .error {
+            background-color: #ffebee;
+            color: #c62828;
+            border: 1px solid #ef9a9a;
+        }
+        
+        /* 元宵习俗区域 - 选项卡模式 */
+        .customs-section {
+            max-width: 1200px;
+            margin: 40px auto 30px;
+            padding: 0 20px;
+        }
+        
+        .customs-container {
+            background-color: white;
+            border-radius: 12px;
+            padding: 0;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        .section-title {
+            font-size: 1.5rem;
+            margin-bottom: 0;
+            color: #d32f2f;
+            text-align: center;
+            padding: 20px;
+            background-color: #fff8e1;
+            border-bottom: 2px dashed #ffccbc;
+        }
+        
+        /* 选项卡样式 */
+        .customs-tabs {
+            display: flex;
+            background-color: #f5f5f5;
+            border-bottom: 2px solid #ffccbc;
+        }
+        
+        .tab-btn {
+            flex: 1;
+            padding: 15px 10px;
+            border: none;
+            background: none;
+            font-size: 1rem;
+            font-weight: bold;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-right: 1px solid #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .tab-btn:last-child {
+            border-right: none;
+        }
+        
+        .tab-btn:hover {
+            background-color: #ffecb3;
+            color: #e65100;
+        }
+        
+        .tab-btn.active {
+            background-color: #ff9800;
+            color: white;
+        }
+        
+        .tab-content {
+            padding: 25px;
+            display: none;
+            animation: fadeInUp 0.5s ease;
+        }
+        
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .customs-content {
+            background-color: #fff8e1;
+            border-radius: 8px;
+            padding: 20px;
+        }
+        
+        .customs-content h3 {
+            color: #e65100;
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+        }
+        
+        .customs-content p {
+            color: #555;
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+        
+        /* 已解锁的元宵习俗卡片 */
+        .unlocked-customs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 25px;
+            padding-top: 25px;
+            border-top: 2px dashed #ffccbc;
+        }
+        
+        .unlocked-card {
+            background-color: #f1f8e9;
+            border-radius: 8px;
+            padding: 15px;
+            width: 180px;
+            text-align: center;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.08);
+            border: 2px solid #a5d6a7;
+            animation: slideInUp 0.5s ease;
+        }
+        
+        @keyframes slideInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .unlocked-card h4 {
+            color: #2e7d32;
+            margin-bottom: 8px;
+        }
+        
+        .unlocked-card p {
+            color: #555;
+            font-size: 0.9rem;
+        }
+        
+        /* 恭喜闯关成功动画 */
+        .congratulations-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9998;
+            animation: fadeIn 0.5s ease;
+        }
+        
+        .congratulations-overlay.active {
+            display: flex;
+        }
+        
+        .congratulations-content {
+            background: linear-gradient(135deg, #ff9800, #ff5722, #d32f2f);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            animation: zoomIn 0.8s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        @keyframes zoomIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        
+        .congratulations-content::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, 
+                transparent 30%, 
+                rgba(255, 255, 255, 0.1) 50%, 
+                transparent 70%);
+            animation: shine 3s infinite linear;
+        }
+        
+        @keyframes shine {
+            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+        }
+        
+        .congratulations-content h2 {
+            color: white;
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            position: relative;
+            z-index: 1;
+        }
+        
+        .congratulations-content h3 {
+            color: #fff8e1;
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .lanterns-animation {
+            font-size: 60px;
+            margin: 20px 0;
+            position: relative;
+            z-index: 1;
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(5deg); }
+        }
+        
+        .celebration-text {
+            color: white;
+            font-size: 1.2rem;
+            margin-top: 20px;
+            line-height: 1.6;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .close-celebration {
+            margin-top: 25px;
+            padding: 12px 30px;
+            background-color: white;
+            color: #d32f2f;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .close-celebration:hover {
+            background-color: #fff8e1;
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+        
+        /* 地图水印和比例尺 */
+        .map-watermark {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 8px 15px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            color: #333;
+            z-index: 50;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .scale-bar {
+            display: inline-block;
+            width: 120px;
+            height: 4px;
+            background: linear-gradient(to right, 
+                #333 0%, #333 50%, 
+                #ccc 50%, #ccc 100%);
+            margin: 0 8px;
+            position: relative;
+        }
+        
+        .scale-bar::before {
+            content: '0';
+            position: absolute;
+            left: 0;
+            top: 8px;
+            font-size: 10px;
+        }
+        
+        .scale-bar::after {
+            content: '125m';
+            position: absolute;
+            right: 0;
+            top: 8px;
+            font-size: 10px;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 1024px) {
+            .main-container {
+                flex-direction: column;
+                gap: 20px;
+            }
+            
+            .left-panel {
+                width: 100%;
+            }
+            
+            .map-container {
+                height: auto;
+                aspect-ratio: 1/1;
+            }
+            
+            .popup-card {
+                width: 280px;
+            }
+            
+            .congratulations-content {
+                padding: 30px;
+                max-width: 400px;
+            }
+            
+            .congratulations-content h2 {
+                font-size: 2rem;
+            }
+            
+            .congratulations-content h3 {
+                font-size: 1.3rem;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .header h2 {
+                font-size: 1rem;
+            }
+            
+            .language-switcher {
+                top: 10px;
+                right: 10px;
+            }
+            
+            .language-btn {
+                padding: 6px 12px;
+                font-size: 0.9rem;
+            }
+            
+            .main-container, .customs-section {
+                padding: 0 15px;
+            }
+            
+            .map-container {
+                min-height: 400px;
+            }
+            
+            .popup-card {
+                width: calc(100% - 20px);
+                max-width: 350px;
+                margin: 0 auto;
+                position: relative;
+                top: 10px;
+                right: auto;
+                left: 50%;
+                transform: translateX(-50%);
+            }
+            
+            .customs-tabs {
+                flex-direction: column;
+            }
+            
+            .tab-btn {
+                padding: 12px;
+                border-right: none;
+                border-bottom: 1px solid #e0e0e0;
+            }
+            
+            .input-group {
+                flex-direction: column;
+            }
+            
+            #riddle-answer, #submit-answer {
+                width: 100%;
+            }
+            
+            .congratulations-content {
+                padding: 25px;
+                max-width: 350px;
+            }
+            
+            .congratulations-content h2 {
+                font-size: 1.8rem;
+            }
+            
+            .lanterns-animation {
+                font-size: 50px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .main-container, .customs-section {
+                padding: 0 10px;
+            }
+            
+            .header h1 {
+                font-size: 1.6rem;
+            }
+            
+            .header h2 {
+                font-size: 0.9rem;
+            }
+            
+            .language-switcher {
+                top: 8px;
+                right: 8px;
+            }
+            
+            .language-btn {
+                padding: 5px 10px;
+                font-size: 0.8rem;
+            }
+            
+            .map-container {
+                min-height: 350px;
+            }
+            
+            .location-hotspot {
+                width: 40px;
+                height: 40px;
+                font-size: 12px;
+            }
+            
+            .popup-header h3 {
+                font-size: 1.1rem;
+            }
+            
+            .scale-bar {
+                width: 100px;
+            }
+            
+            .congratulations-content {
+                padding: 20px;
+                max-width: 300px;
+            }
+            
+            .congratulations-content h2 {
+                font-size: 1.5rem;
+            }
+            
+            .congratulations-content h3 {
+                font-size: 1.1rem;
+            }
+            
+            .lanterns-animation {
+                font-size: 40px;
+            }
+            
+            .celebration-text {
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 加载动画 -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text" data-zh="正在加载元宵云游大观园..." data-en="Loading Lantern Festival Grand View Garden Tour...">正在加载元宵云游大观园...</div>
+    </div>
+    
+    <!-- 恭喜闯关成功动画 -->
+    <div class="congratulations-overlay" id="congratulationsOverlay">
+        <div class="congratulations-content">
+            <h2 data-zh="恭喜闯关成功！" data-en="Congratulations!">恭喜闯关成功！</h2>
+            <h3 data-zh="Congratulations!" data-en="All Challenges Completed!">Congratulations!</h3>
+            <div class="lanterns-animation">
+                🏮🎉🎊🏮
+            </div>
+            <p class="celebration-text" data-zh="您已成功解锁大观园所有景点！<br>完整体验了元宵节的传统习俗。<br>愿您如元宵般团圆美满！" data-en="You've successfully unlocked all locations!<br>Fully experienced the Lantern Festival traditions.<br>May your life be as sweet and complete as yuanxiao!">
+                您已成功解锁大观园所有景点！<br>
+                完整体验了元宵节的传统习俗。<br>
+                愿您如元宵般团圆美满！
+            </p>
+            <button class="close-celebration" id="closeCelebration" data-zh="关闭" data-en="Close">关闭</button>
+        </div>
+    </div>
+    
+    <!-- 语言切换按钮 -->
+    <div class="language-switcher">
+        <button class="language-btn" id="languageBtn">English</button>
+    </div>
+    
+    <!-- 标题部分 -->
+    <header class="header">
+        <h1 data-zh="元宵云游大观园" data-en="Lantern Festival Grand View Garden Tour">元宵云游大观园</h1>
+        <h2 data-zh="Lantern Festival Grand View Garden Tour" data-en="Explore the Grand View Garden during Lantern Festival">Lantern Festival Grand View Garden Tour</h2>
+    </header>
+    
+    <!-- 进度条 -->
+    <div class="progress-container">
+        <div class="progress-text">
+            <span id="progress-text" data-zh="探索进度" data-en="Exploration Progress">探索进度</span>
+            <span id="progress-percent">0%</span>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+        </div>
+    </div>
+    
+    <!-- 主内容区域 -->
+    <div class="main-container">
+        <!-- 左侧面板：地图和灯谜卡片 -->
+        <div class="left-panel" id="left-panel">
+            <!-- 地图区域 -->
+            <div class="map-container">
+                <!-- 使用提供的静态地图图片 -->
+                <img src="https://img.remit.ee/api/file/BQACAgUAAyEGAASHRsPbAAEQsudpg1qGC5l_TjqQgkNIytYEUH1EpAACKSIAAuvVGVRSX-QV0mDeRjgE.png" 
+                     alt="北京大观园地图" 
+                     class="static-map"
+                     onload="handleMapLoad()"
+                     onerror="handleMapError()"
+                     id="staticMap">
+                
+                <!-- 比例尺和水印 -->
+                <div class="map-watermark">
+                    <span data-zh="比例尺 1:2500" data-en="Scale 1:2500">比例尺 1:2500</span>
+                    <div class="scale-bar"></div>
+                    <span data-zh="北京大观园" data-en="Beijing Grand View Garden">北京大观园</span>
+                </div>
+                
+                <!-- 景点热点区域 - 按新坐标设置 -->
+                <div class="location-hotspot" id="hotspot-daguanlou">
+                    <div class="location-icon">🌲</div>
+                    <div class="location-name">大观楼</div>
+                </div>
+                <div class="location-hotspot" id="hotspot-yihongyuan">
+                    <div class="location-icon">🌺</div>
+                    <div class="location-name">怡红院</div>
+                </div>
+                <div class="location-hotspot" id="hotspot-xiaoxiangguan">
+                    <div class="location-icon">🎋</div>
+                    <div class="location-name">潇湘馆</div>
+                </div>
+                <div class="location-hotspot" id="hotspot-hengwuyuan">
+                    <div class="location-icon">🌿</div>
+                    <div class="location-name">蘅芜苑</div>
+                </div>
+                <div class="location-hotspot" id="hotspot-daoxiangcun">
+                    <div class="location-icon">🌸</div>
+                    <div class="location-name">稻香村</div>
+                </div>
+                <div class="location-hotspot" id="hotspot-qiushuangzhai">
+                    <div class="location-icon">🌳</div>
+                    <div class="location-name">秋爽斋</div>
+                </div>
+                
+                <!-- 弹出式互动卡片 -->
+                <div class="popup-card" id="popup-card">
+                    <div class="popup-header">
+                        <h3 id="popup-title">景点名称</h3>
+                        <button class="close-btn" id="close-popup">×</button>
+                    </div>
+                    <div class="popup-content">
+                        <div class="location-info">
+                            <div class="info-item">
+                                <strong data-zh="位置：" data-en="Location:">位置：</strong>
+                                <span id="popup-position">位置信息</span>
+                            </div>
+                            <div class="info-item">
+                                <strong data-zh="状态：" data-en="Status:">状态：</strong>
+                                <span id="popup-status">待解锁</span>
+                            </div>
+                            <div class="info-item">
+                                <strong data-zh="特色植物：" data-en="Featured Plants:">特色植物：</strong>
+                                <span id="popup-plants">植物信息</span>
+                            </div>
+                            <div class="info-item">
+                                <strong data-zh="特色：" data-en="Features:">特色：</strong>
+                                <div class="features" id="popup-features">
+                                    <!-- 特色标签将通过JS动态添加 -->
+                                </div>
+                            </div>
+                        </div>
+                        <div class="action-buttons">
+                            <button class="action-btn explore-btn" id="explore-btn" data-zh="探索详情" data-en="Explore Details">探索详情</button>
+                            <button class="action-btn close-popup-btn" id="close-popup-btn" data-zh="关闭" data-en="Close">关闭</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 移动后的元宵灯谜卡片 - 在地图下方，初始隐藏 -->
+            <div class="lantern-riddle-card moved" id="moved-riddle-card" style="display: none;">
+                <h3 class="riddle-title">
+                    <span>🏮</span> <span id="riddle-card-title" data-zh="元宵灯谜挑战" data-en="Lantern Riddle Challenge">元宵灯谜挑战</span>
+                </h3>
+                <div class="riddle-content">
+                    <div class="current-riddle-info" id="current-riddle-info">
+                        <span data-zh="当前灯谜来自：" data-en="Current riddle from:">当前灯谜来自：</span><span id="current-location-name">无</span>
+                    </div>
+                    
+                    <div class="riddle-question-container">
+                        <div class="riddle-question" id="riddle-question">
+                            点击地图上的景点标记开始灯谜挑战
+                        </div>
+                        <div class="riddle-hint" id="riddle-hint">
+                            选中景点并点击"探索详情"后，此处会显示对应的灯谜
+                        </div>
+                    </div>
+                    
+                    <div class="riddle-answer-container">
+                        <div class="input-group">
+                            <input type="text" id="riddle-answer" placeholder="请输入谜底...">
+                            <button id="submit-answer" data-zh="提交答案" data-en="Submit Answer">提交答案</button>
+                        </div>
+                        <div class="result-message" id="result-message"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 右侧信息面板 - 只包含知识卡片 -->
+        <div class="info-panel" id="info-panel">
+            <!-- 地理知识卡片 -->
+            <div class="knowledge-card geography-card">
+                <h3 class="card-title">
+                    <span>📍</span> <span class="card-title-text" data-zh="地理知识" data-en="Geography">地理知识</span>
+                </h3>
+                <div class="card-content" id="geo-content">
+                    <p data-zh="点击地图上的景点标记查看地理信息" data-en="Click on location markers on the map to view geographical information">点击地图上的景点标记查看地理信息</p>
+                </div>
+            </div>
+            
+            <!-- 生物知识卡片 -->
+            <div class="knowledge-card biology-card">
+                <h3 class="card-title">
+                    <span>🌿</span> <span class="card-title-text" data-zh="生物知识" data-en="Biology">生物知识</span>
+                </h3>
+                <div class="card-content" id="bio-content">
+                    <p data-zh="点击地图上的景点标记查看植物信息" data-en="Click on location markers on the map to view plant information">点击地图上的景点标记查看植物信息</p>
+                </div>
+            </div>
+            
+            <!-- 语文知识卡片 -->
+            <div class="knowledge-card literature-card">
+                <h3 class="card-title">
+                    <span>📖</span> <span class="card-title-text" data-zh="语文知识" data-en="Literature">语文知识</span>
+                </h3>
+                <div class="card-content" id="lit-content">
+                    <p data-zh="点击地图上的景点标记查看文学信息" data-en="Click on location markers on the map to view literary information">点击地图上的景点标记查看文学信息</p>
+                </div>
+            </div>
+            
+            <!-- 初始元宵灯谜卡片 - 在知识卡片下方，点击探索后会移动到左侧 -->
+            <div class="lantern-riddle-card initial" id="initial-riddle-card">
+                <h3 class="riddle-title">
+                    <span>🏮</span> <span class="card-title-text" data-zh="元宵灯谜挑战" data-en="Lantern Riddle Challenge">元宵灯谜挑战</span>
+                </h3>
+                <div class="riddle-content">
+                    <div class="riddle-question-container">
+                        <div class="riddle-question" data-zh="点击地图上的景点标记开始灯谜挑战" data-en="Click on location markers on the map to start the riddle challenge">
+                            点击地图上的景点标记开始灯谜挑战
+                        </div>
+                        <div class="riddle-hint" data-zh="选中景点并点击'探索详情'后，灯谜将移动到地图下方" data-en="After selecting a spot and clicking 'Explore Details', the riddle will move below the map">
+                            选中景点并点击"探索详情"后，灯谜将移动到地图下方
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 元宵习俗区域 - 选项卡模式 -->
+    <section class="customs-section">
+        <div class="customs-container">
+            <h2 class="section-title" id="section-title" data-zh="元宵习俗与《红楼梦》中的元宵节" data-en="Lantern Festival Customs & Lantern Festival in 'Dream of the Red Chamber'">元宵习俗与《红楼梦》中的元宵节</h2>
+            
+            <!-- 选项卡 -->
+            <div class="customs-tabs" id="customsTabs">
+                <button class="tab-btn active" data-tab="origin">
+                    <span>🏮</span> <span class="tab-text" data-zh="元宵节的起源" data-en="Origin of Lantern Festival">元宵节的起源</span>
+                </button>
+                <button class="tab-btn" data-tab="customs">
+                    <span>🎊</span> <span class="tab-text" data-zh="元宵节的习俗" data-en="Lantern Festival Customs">元宵节的习俗</span>
+                </button>
+                <button class="tab-btn" data-tab="dream">
+                    <span>📚</span> <span class="tab-text" data-zh="《红楼梦》中的元宵节" data-en="Lantern Festival in 'Dream of the Red Chamber'">《红楼梦》中的元宵节</span>
+                </button>
+            </div>
+            
+            <!-- 选项卡内容 -->
+            <div class="tab-content active" id="origin-content">
+                <div class="customs-content">
+                    <h3 data-zh="元宵节的起源" data-en="Origin of the Lantern Festival">元宵节的起源</h3>
+                    <p data-zh="关于元宵节的起源说法很多，较有影响的是汉武帝在正月上辛日燃灯祭祀太一神。如果从西汉时期算起，它在中国已经绵延存在了两千多年。自汉代'太初历'制定颁行后，就已将正月十五确定为重大节日。从唐代起，元宵张灯即成为法定之事。" data-en="There are many theories about the origin of the Lantern Festival. One influential theory suggests that Emperor Wu of Han lit lanterns to worship the Taiyi deity on the first Xin day of the first lunar month. If counted from the Western Han Dynasty, this festival has existed in China for over two thousand years. Since the establishment of the 'Taichu Calendar' in the Han Dynasty, the fifteenth day of the first lunar month was designated as a major festival. From the Tang Dynasty onward, lantern lighting during the Lantern Festival became legally mandated.">
+                        关于元宵节的起源说法很多，较有影响的是汉武帝在正月上辛日燃灯祭祀太一神。如果从西汉时期算起，它在中国已经绵延存在了两千多年。自汉代"太初历"制定颁行后，就已将正月十五确定为重大节日。从唐代起，元宵张灯即成为法定之事。
+                    </p>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="customs-content">
+                <div class="customs-content">
+                    <h3 data-zh="元宵节的习俗" data-en="Lantern Festival Customs">元宵节的习俗</h3>
+                    <p data-zh="元宵节历来重首尚新，各地以'闹'为主题的活动形式多样，既有出门赏月、燃灯放焰、喜猜灯谜、共吃元宵等民俗活动，也有舞龙灯、踩高跷等社火表演，表达着人们祈祷丰年的意愿。节令特色食品是'元宵'，又称'汤圆'，寓意团圆、美满。" data-en="The Lantern Festival emphasizes celebration and renewal. Activities vary across regions but all focus on 'festive excitement.' Traditional customs include admiring the moon, lighting lanterns, setting off fireworks, solving riddles, and eating yuanxiao (sweet rice balls). There are also dragon dances, stilt walking, and other folk performances expressing wishes for a prosperous year. The festival's special food is 'yuanxiao' (also called 'tangyuan'), symbolizing family reunion and happiness.">
+                        元宵节历来重首尚新，各地以"闹"为主题的活动形式多样，既有出门赏月、燃灯放焰、喜猜灯谜、共吃元宵等民俗活动，也有舞龙灯、踩高跷等社火表演，表达着人们祈祷丰年的意愿。节令特色食品是"元宵"，又称"汤圆"，寓意团圆、美满。
+                    </p>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="dream-content">
+                <div class="customs-content">
+                    <h3 data-zh="《红楼梦》中的元宵节" data-en="Lantern Festival in 'Dream of the Red Chamber'">《红楼梦》中的元宵节</h3>
+                    <p data-zh="《红楼梦》共写了三次元宵节，第一次是在第一回，甄士隐元宵节当晚命仆人霍启抱其独女英莲去看花灯，期间英莲被拐子拐走。第二次在第十八回，贾元春被封为贵妃，并在元宵节当晚回贾府省亲。第三次是在第五十三、五十四回，贾母率领阖家在大花厅摆宴赏灯，听戏猜谜，但气氛已大不如前。" data-en="'Dream of the Red Chamber' describes the Lantern Festival three times. The first is in Chapter 1, when Zhen Shiyin sends his servant Huo Qi to take his only daughter Yinglian to see lanterns, during which Yinglian is kidnapped. The second is in Chapter 18, when Jia Yuanchun is appointed as an imperial consort and returns to the Jia family on Lantern Festival night. The third is in Chapters 53-54, where Grandmother Jia hosts a lantern-viewing banquet in the main hall with opera performances and riddle guessing, though the atmosphere is no longer as lively as before.">
+                        《红楼梦》共写了三次元宵节，第一次是在第一回，甄士隐元宵节当晚命仆人霍启抱其独女英莲去看花灯，期间英莲被拐子拐走。第二次在第十八回，贾元春被封为贵妃，并在元宵节当晚回贾府省亲。第三次是在第五十三、五十四回，贾母率领阖家在大花厅摆宴赏灯，听戏猜谜，但气氛已大不如前。
+                    </p>
+                </div>
+            </div>
+            
+            <!-- 已解锁的元宵习俗卡片 -->
+            <div id="unlocked-container" style="padding: 25px;">
+                <h3 style="margin-bottom: 15px; color: #d32f2f;" id="unlocked-title" data-zh="已解锁的元宵习俗卡片" data-en="Unlocked Festival Cards">已解锁的元宵习俗卡片</h3>
+                <div class="unlocked-customs" id="unlocked-customs">
+                    <!-- 初始为空，全部待解锁 -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // 语言状态
+        let currentLanguage = 'zh'; // 'zh' 或 'en'
+        
+        // 景点数据
+        const locations = {
+            "大观楼": {
+                geo: "位于大观园最北方的正中，沁芳池北岸（省亲牌坊）北侧约80米。螭头、兽面等纹样是皇家建筑的专属装饰体现清代建筑的等级制度。",
+                geoEn: "Located at the northernmost center of Grand View Garden, about 80 meters north of the Qinxiang Pool. Dragon-head and beast-face patterns are exclusive decorations for imperial architecture, reflecting the hierarchical system of Qing Dynasty buildings.",
+                bio: "大观楼周边植物配置体现皇家园林特色，以松、柏等常绿乔木为主，象征永恒与庄严。",
+                bioEn: "The plant arrangement around Grand View Tower reflects imperial garden characteristics, mainly featuring evergreen trees like pine and cypress, symbolizing eternity and solemnity.",
+                lit: "大观楼是贾元春省亲时的重要场所，建筑'崇阁巍峨，层楼高起'，极尽奢华，体现贾府鼎盛时期的富贵气象。",
+                litEn: "Grand View Tower is the important venue where Lady Yuanchun visited her family. The architecture is described as 'towering pavilions and rising multi-story buildings,' extremely luxurious, reflecting the Jia family's prosperity at its peak.",
+                riddle: "半部春秋（打一字）",
+                riddleEn: "Half of Spring and Autumn (guess a character)",
+                answer: "秦",
+                answerEn: "Qin",
+                custom: "吃元宵",
+                customEn: "Eat Yuanxiao",
+                customDesc: "元宵又称汤圆，寓意团圆美满，是元宵节必备食品。",
+                customDescEn: "Yuanxiao (sweet rice balls), also called tangyuan, symbolize family reunion and happiness, and are essential food for the Lantern Festival.",
+                features: ["核心建筑", "省亲场所", "皇家气派", "松柏常青"],
+                featuresEn: ["Core Building", "Family Visit Site", "Imperial Style", "Evergreen Pines"],
+                position: "大观园中轴线北部",
+                positionEn: "Northern part of central axis of Grand View Garden",
+                plantName: '松 / 柏',
+                plantNameEn: 'Pine / Cypress',
+                plantIcon: '🌲',
+                hotspotId: 'hotspot-daguanlou'
+            },
+            "怡红院": {
+                geo: "位于大观园西路核心区域，东侧隔沁芳溪与潇湘馆相对，南距沁芳亭约50米。园林设计体现'闹中取静'的造园手法。",
+                geoEn: "Located in the core area of the west road of Grand View Garden, facing Bamboo Lodge across Qinxiang Stream to the east, about 50 meters south of Qinxiang Pavilion. The garden design reflects the technique of 'finding tranquility amidst bustle.'",
+                bio: "院内核心景观为'蕉棠两植'，即芭蕉与西府海棠南北对植。西府海棠又名'女儿棠'，花色红艳如妆，象征青春与美丽。",
+                bioEn: "The core landscape features 'plantain and begonia planted together' - plantain and western flowering crabapple planted opposite each other. Western flowering crabapple, also called 'daughter begonia,' has bright red blossoms symbolizing youth and beauty.",
+                lit: "怡红院是贾宝玉的住所，元春赐名'怡红快绿'。这里是'寿怡红群芳开夜宴'的举办地，也是宝玉与姐妹们欢乐相聚的主要场所。",
+                litEn: "Happy Red Court is Jia Baoyu's residence, named 'Delighting in Red and Rejoicing in Green' by Lady Yuanchun. It's the venue for 'Night Banquet at Happy Red Court' and the main gathering place for Baoyu and his female cousins.",
+                riddle: "圆又圆，白又白，下水走，上岸歇。（打一个食物）",
+                riddleEn: "Round and round, white and white, walks in water, rests on shore. (Guess a food)",
+                answer: "元宵",
+                answerEn: "Yuanxiao",
+                custom: "赏花灯",
+                customEn: "Admire Lanterns",
+                customDesc: "元宵节也称灯节，赏花灯是节日最重要活动之一，寓意驱逐黑暗，迎接光明。",
+                customDescEn: "The Lantern Festival is also called the Festival of Lights. Admiring lanterns is one of the most important activities, symbolizing driving away darkness and welcoming light.",
+                features: ["贾宝玉居所", "蕉棠两植", "雕梁画栋", "富贵精致"],
+                featuresEn: ["Jia Baoyu's Residence", "Plantain and Begonia", "Ornate Carvings", "Luxurious and Exquisite"],
+                position: "大观园西路",
+                positionEn: "West Road of Grand View Garden",
+                plantName: '西府海棠 / 芭蕉',
+                plantNameEn: 'Western Flowering Crabapple / Plantain',
+                plantIcon: '🌺',
+                hotspotId: 'hotspot-yihongyuan'
+            },
+            "潇湘馆": {
+                geo: "位于大观园东路南部区域，西侧紧邻沁芳闸桥，西侧与怡红院隔沁芳溪相望。建筑形制为江南民居风格。",
+                geoEn: "Located in the southern area of the east road of Grand View Garden, adjacent to Qinxiang Sluice Bridge to the west, facing Happy Red Court across Qinxiang Stream. The architecture follows Jiangnan residential style.",
+                bio: "潇湘馆最显著的特征是遍植翠竹，千百竿修竹郁郁葱葱。竹子象征黛玉的高洁品格与坚韧气节。院后有梨花、芭蕉与清泉。",
+                bioEn: "The most distinctive feature of Bamboo Lodge is the dense bamboo groves - hundreds of tall bamboo plants. Bamboo symbolizes Lin Daiyu's noble character and resilience. Behind the courtyard are pear blossoms, plantain, and clear springs.",
+                lit: "林黛玉的居所，内墙刻有'降珠草庐'四字，暗点黛玉'绛珠仙子'身份。正门悬挂贾宝玉所题'有凤来仪'匾额。",
+                litEn: "Bamboo Lodge is Lin Daiyu's residence. The inner wall is inscribed with 'Jiangzhu Thatched Cottage,' alluding to Daiyu's identity as 'Crimson Pearl Fairy.' The main gate bears the plaque 'Phoenix Comes with Grace' written by Jia Baoyu.",
+                riddle: "小小红球挂枝头，不结果来不长秋。（打一个东西）",
+                riddleEn: "Tiny red balls hanging on branches, bearing no fruit, not growing in autumn. (Guess an object)",
+                answer: "灯笼",
+                answerEn: "Lantern",
+                custom: "舞龙灯",
+                customEn: "Dragon Lantern Dance",
+                customDesc: "舞龙灯是元宵节社火表演的重要形式，表达人们祈祷丰年、驱邪避灾的意愿。",
+                customDescEn: "Dragon lantern dance is an important form of folk performance during the Lantern Festival, expressing people's wishes for a bountiful year and warding off evil.",
+                features: ["林黛玉居所", "翠竹掩映", "清幽雅致", "江南风格"],
+                featuresEn: ["Lin Daiyu's Residence", "Shaded by Bamboo", "Quiet and Elegant", "Jiangnan Style"],
+                position: "大观园西路，与怡红院相对",
+                positionEn: "West Road of Grand View Garden, opposite Happy Red Court",
+                plantName: '湘妃竹 / 芭蕉',
+                plantNameEn: 'Xiangfei Bamboo / Plantain',
+                plantIcon: '🎋',
+                hotspotId: 'hotspot-xiaoxiangguan'
+            },
+            "蘅芜苑": {
+                geo: "位于大观园东路北部区域，北侧紧邻大观楼东北角。建筑风格简洁清雅，无雕梁画栋，墙体为'水磨石砖'。",
+                geoEn: "Located in the northern area of the east road of Grand View Garden, adjacent to the northeast corner of Grand View Tower. The architectural style is simple and elegant, without ornate carvings, with walls made of 'terrazzo bricks.'",
+                bio: "苑内不植普通花木，而是遍布各种香草异藤，如杜若、蘅芜、茝兰、青芷等，香气馥郁，非寻常花香可比。",
+                bioEn: "The garden doesn't grow ordinary flowers and trees but is filled with various fragrant herbs and exotic vines like pollia, sweetgrass, orchids, and angelica, with a rich fragrance incomparable to ordinary floral scents.",
+                lit: "薛宝钗的居所，以'藏景'与'隐香'为核心，呈现出外朴内雅、含蓄深沉的美学风格，象征宝钗端庄稳重的性格。",
+                litEn: "Heng Wu Yuan is Xue Baochai's residence. Centered on 'hidden scenery' and 'concealed fragrance,' it presents an aesthetic style of external simplicity and internal elegance, symbolizing Baochai's dignified and steady character.",
+                riddle: "一声响，裂帛碎，光如星，转瞬坠。（打一个东西）",
+                riddleEn: "A loud sound, silk tearing apart, light like stars, falling in an instant. (Guess an object)",
+                answer: "爆竹",
+                answerEn: "Firecracker",
+                custom: "放焰火",
+                customEn: "Set Off Fireworks",
+                customDesc: "元宵夜燃放焰火，绚丽璀璨，象征驱邪避灾，迎接新春好运。",
+                customDescEn: "Setting off fireworks on Lantern Festival night creates brilliant displays, symbolizing warding off evil and welcoming spring's good fortune.",
+                features: ["薛宝钗居所", "奇藤异草", "冷香清雅", "外朴内秀"],
+                featuresEn: ["Xue Baochai's Residence", "Exotic Vines and Herbs", "Cool Fragrance and Elegance", "Simple Outside, Beautiful Inside"],
+                position: "大观园东部",
+                positionEn: "Eastern part of Grand View Garden",
+                plantName: '杜蘅 / 蘼芜等香草',
+                plantNameEn: 'Sweetgrass / Wormwood and other fragrant herbs',
+                plantIcon: '🌿',
+                hotspotId: 'hotspot-hengwuyuan'
+            },
+            "稻香村": {
+                geo: "位于大观园东部偏南区域，东侧紧邻园墙，西侧距沁芳闸桥约80米，南距秋爽斋约100米。园林设计体现'田园隐逸'的意境。",
+                geoEn: "Located in the southeastern area of Grand View Garden, adjacent to the garden wall to the east, about 80 meters west of Qinxiang Sluice Bridge, and about 100 meters north of Qiushuang Studio. The garden design reflects the concept of 'rustic seclusion.'",
+                bio: "黄泥矮墙，稻茎覆顶，青篱环绕。院内有几百株杏花，种植桑、榆等乡土树木，设土井、菜畦，一派田园风光。",
+                bioEn: "Features yellow mud low walls, rice stalk thatched roofs, and green fences. The courtyard contains hundreds of apricot blossoms, mulberry and elm trees, with a well and vegetable plots, presenting pastoral scenery.",
+                lit: "李纨的居所，李纨在此抚养贾兰，也是诗社'稻香老农'的活动地点。体现李纨守节淡泊的生活状态。",
+                litEn: "Daoxiang Village is Li Wan's residence where she raises Jia Lan. It's also the activity site for the poetry club 'Old Farmer of Fragrant Paddy,' reflecting Li Wan's chaste and simple life.",
+                riddle: "白胖子，水里游，煮熟了，浮上头。（打一个食物）",
+                riddleEn: "White and plump, swims in water, when cooked, floats to the top. (Guess a food)",
+                answer: "汤圆",
+                answerEn: "Tangyuan",
+                custom: "走百病",
+                customEn: "Walk to Cure Illnesses",
+                customDesc: "元宵夜妇女结伴出游，祈愿消除百病，保佑健康平安。",
+                customDescEn: "On Lantern Festival night, women walk together to pray for eliminating all illnesses and ensuring health and safety.",
+                features: ["李纨居所", "田园风光", "杏花桑榆", "农家院落"],
+                featuresEn: ["Li Wan's Residence", "Pastoral Scenery", "Apricot Blossoms, Mulberry and Elm", "Farmhouse Courtyard"],
+                position: "大观园东南部",
+                positionEn: "Southeastern part of Grand View Garden",
+                plantName: '杏花',
+                plantNameEn: 'Apricot Blossoms',
+                plantIcon: '🌸',
+                hotspotId: 'hotspot-daoxiangcun'
+            },
+            "秋爽斋": {
+                geo: "位于大观园东南部区域，南侧紧邻园墙，北侧距稻香村约100米，西侧隔沁芳河与潇湘馆相邻。",
+                geoEn: "Located in the southeastern area of Grand View Garden, adjacent to the garden wall to the south, about 100 meters south of Daoxiang Village, and adjacent to Bamboo Lodge across Qinxiang River to the west.",
+                bio: "院内植梧桐、芭蕉，设大鼎、汝窑花囊（插白菊）。梧桐象征高洁品格，芭蕉增添雅致情趣。",
+                bioEn: "The courtyard grows wutong trees and plantains, with a large tripod and Ru kiln flower vase (holding white chrysanthemums). Wutong trees symbolize noble character, while plantains add elegant charm.",
+                lit: "贾探春的居所，探春在此发起海棠诗社，也是她理家议事的主要场所。建筑开阔雅致，体现探春爽朗干练的性格。",
+                litEn: "Qiushuang Studio is Jia Tanchun's residence where she initiated the Begonia Poetry Club. It's also her main venue for household management, with open and elegant architecture reflecting Tanchun's bright and capable character.",
+                riddle: "有头无颈，有眼无眉，无脚能行，有翅难飞。（打一个动物）",
+                riddleEn: "A head without a neck, eyes without brows;It moves without feet, yet flies not with wings. (Guess an animal)",
+                answer: "鱼",
+                answerEn: "Fish",
+                custom: "猜灯谜",
+                customEn: "Solve Lantern Riddles",
+                customDesc: "猜灯谜是元宵节传统文娱活动，灯谜融合文化知识与智慧，增添节日趣味。",
+                customDescEn: "Solving lantern riddles is a traditional entertainment activity during the Lantern Festival. Riddles combine cultural knowledge and wisdom, adding festive fun.",
+                features: ["贾探春居所", "阔朗大气", "芭蕉梧桐", "诗社雅集"],
+                featuresEn: ["Jia Tanchun's Residence", "Open and Grand", "Plantains and Wutong Trees", "Poetry Club Gathering"],
+                position: "大观园西路，潇湘馆以西",
+                positionEn: "West Road of Grand View Garden, west of Bamboo Lodge",
+                plantName: '梧桐 / 芭蕉',
+                plantNameEn: 'Wutong Trees / Plantains',
+                plantIcon: '🌳',
+                hotspotId: 'hotspot-qiushuangzhai'
+            }
+        };
+        
+        // 解锁状态 - 全部初始化为未解锁
+        let unlockedLocations = {};
+        let selectedLocation = null;
+        let currentRiddleLocation = null; // 当前显示灯谜的地点
+        let isRiddleMoved = false; // 记录灯谜是否已移动
+        
+        // 切换语言
+        function toggleLanguage() {
+            if (currentLanguage === 'zh') {
+                currentLanguage = 'en';
+                document.getElementById('languageBtn').textContent = '中文';
+            } else {
+                currentLanguage = 'zh';
+                document.getElementById('languageBtn').textContent = 'English';
+            }
+            
+            // 更新所有界面元素
+            updateLanguage();
+            
+            // 如果当前有选中的地点，更新弹出卡片
+            if (selectedLocation) {
+                updatePopupContent(selectedLocation);
+            }
+            
+            // 如果当前有显示灯谜，更新灯谜区域
+            if (currentRiddleLocation) {
+                updateRiddleContent(currentRiddleLocation);
+            }
+            
+            // 更新已解锁的习俗卡片
+            updateUnlockedCardsLanguage();
+        }
+        
+        // 更新所有界面元素的语言
+        function updateLanguage() {
+            // 更新所有带有data-zh和data-en属性的元素
+            document.querySelectorAll('[data-zh], [data-en]').forEach(element => {
+                if (currentLanguage === 'zh') {
+                    if (element.hasAttribute('data-zh')) {
+                        if (element.tagName === 'INPUT' || element.tagName === 'BUTTON') {
+                            element.textContent = element.getAttribute('data-zh');
+                        } else {
+                            element.innerHTML = element.getAttribute('data-zh');
+                        }
+                    }
+                } else {
+                    if (element.hasAttribute('data-en')) {
+                        if (element.tagName === 'INPUT' || element.tagName === 'BUTTON') {
+                            element.textContent = element.getAttribute('data-en');
+                        } else {
+                            element.innerHTML = element.getAttribute('data-en');
+                        }
+                    }
+                }
+            });
+            
+            // 更新输入框占位符
+            document.getElementById('riddle-answer').placeholder = currentLanguage === 'zh' ? '请输入谜底...' : 'Please enter the answer...';
+            
+            // 更新加载文本
+            const loadingText = document.querySelector('.loading-text');
+            if (loadingText) {
+                loadingText.textContent = currentLanguage === 'zh' ? 
+                    loadingText.getAttribute('data-zh') : 
+                    loadingText.getAttribute('data-en');
+            }
+        }
+        
+        // 更新弹出卡片内容（根据当前语言）
+        function updatePopupContent(locationName) {
+            const location = locations[locationName];
+            const isUnlocked = unlockedLocations[locationName];
+            
+            // 更新弹出卡片内容
+            document.getElementById('popup-title').textContent = locationName;
+            
+            if (currentLanguage === 'en') {
+                document.getElementById('popup-position').textContent = location.positionEn;
+                document.getElementById('popup-status').textContent = isUnlocked ? 'Unlocked' : 'Locked';
+                document.getElementById('popup-plants').textContent = location.plantNameEn;
+                
+                // 更新特色标签
+                const featuresContainer = document.getElementById('popup-features');
+                featuresContainer.innerHTML = '';
+                location.featuresEn.forEach(feature => {
+                    const tag = document.createElement('span');
+                    tag.className = 'feature-tag';
+                    tag.textContent = feature;
+                    featuresContainer.appendChild(tag);
+                });
+            } else {
+                document.getElementById('popup-position').textContent = location.position;
+                document.getElementById('popup-status').textContent = isUnlocked ? '已解锁' : '待解锁';
+                document.getElementById('popup-plants').textContent = location.plantName;
+                
+                // 更新特色标签
+                const featuresContainer = document.getElementById('popup-features');
+                featuresContainer.innerHTML = '';
+                location.features.forEach(feature => {
+                    const tag = document.createElement('span');
+                    tag.className = 'feature-tag';
+                    tag.textContent = feature;
+                    featuresContainer.appendChild(tag);
+                });
+            }
+            
+            document.getElementById('popup-status').style.color = isUnlocked ? '#2e7d32' : '#c62828';
+        }
+        
+        // 更新灯谜内容（根据当前语言）
+        function updateRiddleContent(locationName) {
+            const location = locations[locationName];
+            
+            // 更新灯谜区域
+            document.getElementById('current-location-name').textContent = locationName;
+            
+            if (currentLanguage === 'en') {
+                document.getElementById('riddle-question').innerHTML = `<strong>${locationName} Riddle:</strong> ${location.riddleEn}`;
+                document.getElementById('riddle-hint').textContent = "Please enter the answer in the input box below";
+            } else {
+                document.getElementById('riddle-question').innerHTML = `<strong>${locationName}灯谜：</strong>${location.riddle}`;
+                document.getElementById('riddle-hint').textContent = "请在下方的输入框中输入谜底";
+            }
+        }
+        
+        // 更新已解锁卡片语言
+        function updateUnlockedCardsLanguage() {
+            const unlockedCards = document.querySelectorAll('.unlocked-card');
+            unlockedCards.forEach(card => {
+                const locationName = card.id.replace('custom-', '');
+                if (locations[locationName]) {
+                    const location = locations[locationName];
+                    if (currentLanguage === 'en') {
+                        card.querySelector('h4').textContent = location.customEn;
+                        card.querySelector('p').textContent = location.customDescEn;
+                    } else {
+                        card.querySelector('h4').textContent = location.custom;
+                        card.querySelector('p').textContent = location.customDesc;
+                    }
+                }
+            });
+        }
+        
+        // 更新进度
+        function updateProgress() {
+            const totalLocations = Object.keys(locations).length;
+            const unlockedCount = Object.keys(unlockedLocations).length;
+            const percentage = Math.round((unlockedCount / totalLocations) * 100);
+            
+            document.getElementById('progress-percent').textContent = `${percentage}%`;
+            document.getElementById('progress-fill').style.width = `${percentage}%`;
+            
+            // 检查是否全部解锁
+            if (unlockedCount === totalLocations && totalLocations > 0) {
+                // 显示恭喜闯关成功动画
+                setTimeout(() => {
+                    document.getElementById('congratulationsOverlay').classList.add('active');
+                }, 500);
+            }
+        }
+        
+        // 更新所有热点样式
+        function updateAllHotspotsStyle() {
+            Object.keys(locations).forEach(locationName => {
+                const hotspotId = locations[locationName].hotspotId;
+                const hotspot = document.getElementById(hotspotId);
+                if (hotspot && unlockedLocations[locationName]) {
+                    hotspot.classList.add('unlocked');
+                } else if (hotspot) {
+                    hotspot.classList.remove('unlocked');
+                }
+            });
+        }
+        
+        // 显示地点弹出卡片
+        function showLocationPopup(locationName) {
+            selectedLocation = locationName;
+            
+            // 更新弹出卡片内容
+            updatePopupContent(locationName);
+            
+            // 显示弹出卡片
+            document.getElementById('popup-card').classList.add('active');
+            
+            // 更新热点样式
+            updateHotspotStyles(locationName);
+        }
+        
+        // 更新热点样式
+        function updateHotspotStyles(selectedLocationName) {
+            // 重置所有热点样式
+            document.querySelectorAll('.location-hotspot').forEach(hotspot => {
+                hotspot.classList.remove('selected');
+            });
+            
+            // 设置选中热点样式
+            const selectedHotspot = document.querySelector(`#${locations[selectedLocationName].hotspotId}`);
+            if (selectedHotspot) {
+                selectedHotspot.classList.add('selected');
+            }
+        }
+        
+        // 关闭弹出卡片
+        function closePopup() {
+            document.getElementById('popup-card').classList.remove('active');
+            selectedLocation = null;
+            
+            // 重置所有热点样式
+            document.querySelectorAll('.location-hotspot').forEach(hotspot => {
+                hotspot.classList.remove('selected');
+            });
+        }
+        
+        // 探索详情（从弹出卡片跳转到详情面板和移动灯谜区域）
+        function exploreLocation() {
+            if (!selectedLocation) return;
+            
+            const location = locations[selectedLocation];
+            
+            // 设置当前灯谜地点
+            currentRiddleLocation = selectedLocation;
+            
+            // 更新地理信息
+            if (currentLanguage === 'en') {
+                document.getElementById('geo-content').innerHTML = `
+                    <p><strong>${selectedLocation} - Location</strong></p>
+                    <p><strong>Position:</strong> ${location.positionEn}</p>
+                    <p>${location.geoEn}</p>
+                `;
+            } else {
+                document.getElementById('geo-content').innerHTML = `
+                    <p><strong>${selectedLocation} - 地理位置</strong></p>
+                    <p><strong>位置：</strong> ${location.position}</p>
+                    <p>${location.geo}</p>
+                `;
+            }
+            
+            // 更新生物信息（包括植物信息）
+            if (currentLanguage === 'en') {
+                document.getElementById('bio-content').innerHTML = `
+                    <p><strong>${selectedLocation} - Plant Features</strong></p>
+                    <p><strong>Main Plants:</strong> ${location.plantNameEn}</p>
+                    <p>${location.bioEn}</p>
+                `;
+            } else {
+                document.getElementById('bio-content').innerHTML = `
+                    <p><strong>${selectedLocation} - 植物特色</strong></p>
+                    <p><strong>主要植物：</strong> ${location.plantName}</p>
+                    <p>${location.bio}</p>
+                `;
+            }
+            
+            // 更新语文信息
+            if (currentLanguage === 'en') {
+                document.getElementById('lit-content').innerHTML = `
+                    <p><strong>${selectedLocation} - Literary Significance</strong></p>
+                    <p>${location.litEn}</p>
+                `;
+            } else {
+                document.getElementById('lit-content').innerHTML = `
+                    <p><strong>${selectedLocation} - 文学意义</strong></p>
+                    <p>${location.lit}</p>
+                `;
+            }
+            
+            // 如果是第一次移动灯谜
+            if (!isRiddleMoved) {
+                // 隐藏右侧面板中的初始灯谜卡片
+                document.getElementById('initial-riddle-card').style.display = 'none';
+                // 显示左侧面板中的移动后的灯谜卡片
+                document.getElementById('moved-riddle-card').style.display = 'block';
+                isRiddleMoved = true;
+            }
+            
+            // 更新移动后的灯谜区域
+            document.getElementById('current-riddle-info').classList.add('active');
+            updateRiddleContent(selectedLocation);
+            
+            // 重置输入框和结果消息
+            document.getElementById('riddle-answer').value = '';
+            document.getElementById('result-message').style.display = 'none';
+            
+            // 如果已解锁，显示已解锁状态
+            if (unlockedLocations[selectedLocation]) {
+                if (currentLanguage === 'en') {
+                    document.getElementById('result-message').innerHTML = 'This location is already unlocked!';
+                } else {
+                    document.getElementById('result-message').innerHTML = '此地点已解锁！';
+                }
+                document.getElementById('result-message').className = 'result-message success';
+                document.getElementById('result-message').style.display = 'block';
+                document.getElementById('riddle-answer').disabled = true;
+                document.getElementById('submit-answer').disabled = true;
+                document.getElementById('submit-answer').innerText = currentLanguage === 'en' ? 'Unlocked' : '已解锁';
+            } else {
+                document.getElementById('riddle-answer').disabled = false;
+                document.getElementById('submit-answer').disabled = false;
+                document.getElementById('submit-answer').innerText = currentLanguage === 'en' ? 'Submit Answer' : '提交答案';
+            }
+            
+            // 滚动到灯谜区域
+            setTimeout(() => {
+                document.getElementById('moved-riddle-card').scrollIntoView({ 
+                    behavior: 'smooth',
+                    block: 'start'
+                });
+            }, 100);
+            
+            // 关闭弹出卡片
+            closePopup();
+        }
+        
+        // 提交灯谜答案
+        function submitAnswer() {
+            // 如果没有当前灯谜地点，提示用户先选择地点
+            if (!currentRiddleLocation) {
+                if (currentLanguage === 'en') {
+                    showResult('Please select a location on the map to start the riddle challenge!', false);
+                } else {
+                    showResult('请先在地图上选择一个景点开始灯谜挑战！', false);
+                }
+                return;
+            }
+            
+            const userAnswer = document.getElementById('riddle-answer').value.trim();
+            const correctAnswer = currentLanguage === 'en' ? 
+                locations[currentRiddleLocation].answerEn.toLowerCase() : 
+                locations[currentRiddleLocation].answer;
+            
+            if (userAnswer === '') {
+                if (currentLanguage === 'en') {
+                    showResult('Please enter an answer!', false);
+                } else {
+                    showResult('请输入谜底！', false);
+                }
+                return;
+            }
+            
+            // 比较答案（英文模式下不区分大小写）
+            const isCorrect = currentLanguage === 'en' ? 
+                userAnswer.toLowerCase() === correctAnswer.toLowerCase() : 
+                userAnswer === correctAnswer;
+            
+            if (isCorrect) {
+                // 解锁该地点
+                unlockedLocations[currentRiddleLocation] = true;
+                
+                // 更新热点样式
+                updateAllHotspotsStyle();
+                
+                // 更新进度
+                updateProgress();
+                
+                // 显示成功消息
+                if (currentLanguage === 'en') {
+                    showResult(`Congratulations! Correct answer! Unlocked ${currentRiddleLocation} and the custom "${locations[currentRiddleLocation].customEn}"!`, true);
+                } else {
+                    showResult(`恭喜！答对了！解锁了${currentRiddleLocation}和"${locations[currentRiddleLocation].custom}"习俗！`, true);
+                }
+                
+                // 禁用输入
+                document.getElementById('riddle-answer').disabled = true;
+                document.getElementById('submit-answer').disabled = true;
+                document.getElementById('submit-answer').innerText = currentLanguage === 'en' ? 'Unlocked' : '已解锁';
+                
+                // 添加解锁的习俗卡片
+                addUnlockedCustom(currentRiddleLocation);
+            } else {
+                if (currentLanguage === 'en') {
+                    showResult('Incorrect answer, please think again!', false);
+                } else {
+                    showResult('答案不正确，请再想一想！', false);
+                }
+            }
+        }
+        
+        // 显示结果消息
+        function showResult(message, isSuccess) {
+            const resultElement = document.getElementById('result-message');
+            resultElement.innerHTML = message;
+            resultElement.className = 'result-message ' + (isSuccess ? 'success' : 'error');
+            resultElement.style.display = 'block';
+        }
+        
+        // 添加解锁的习俗卡片
+        function addUnlockedCustom(locationName) {
+            const location = locations[locationName];
+            const unlockedContainer = document.getElementById('unlocked-customs');
+            
+            // 检查是否已添加
+            if (document.getElementById(`custom-${locationName}`)) {
+                // 如果已存在，更新显示状态
+                updateUnlockedCardsLanguage();
+                return;
+            }
+            
+            const customCard = document.createElement('div');
+            customCard.className = 'unlocked-card';
+            customCard.id = `custom-${locationName}`;
+            
+            if (currentLanguage === 'en') {
+                customCard.innerHTML = `
+                    <h4>${location.customEn}</h4>
+                    <p>${location.customDescEn}</p>
+                `;
+            } else {
+                customCard.innerHTML = `
+                    <h4>${location.custom}</h4>
+                    <p>${location.customDesc}</p>
+                `;
+            }
+            
+            // 找到容器并添加卡片
+            if (unlockedContainer) {
+                unlockedContainer.appendChild(customCard);
+            }
+        }
+        
+        // 选项卡切换功能
+        function setupTabSystem() {
+            const tabButtons = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+            
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    // 移除所有active类
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    tabContents.forEach(content => content.classList.remove('active'));
+                    
+                    // 添加active类到当前选项卡
+                    button.classList.add('active');
+                    const tabId = button.getAttribute('data-tab');
+                    document.getElementById(`${tabId}-content`).classList.add('active');
+                });
+            });
+        }
+        
+        // 地图加载处理
+        function handleMapLoad() {
+            console.log('地图图片加载成功');
+            // 显示图片
+            document.getElementById('staticMap').style.opacity = '1';
+            
+            // 隐藏加载动画
+            setTimeout(() => {
+                document.getElementById('loadingOverlay').classList.add('hidden');
+            }, 500);
+        }
+        
+        // 地图加载错误处理
+        function handleMapError() {
+            console.error('地图图片加载失败，使用备用方案');
+            // 使用备用图片或颜色填充
+            document.getElementById('staticMap').style.display = 'none';
+            document.querySelector('.map-container').style.backgroundColor = '#e8f5e9';
+            
+            // 显示提示
+            const mapContainer = document.querySelector('.map-container');
+            const errorMsg = document.createElement('div');
+            if (currentLanguage === 'en') {
+                errorMsg.innerHTML = `
+                    <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;">
+                        <div style="font-size: 48px; margin-bottom: 20px;">🏮</div>
+                        <div style="font-size: 1.2rem; color: #d32f2f; margin-bottom: 10px;">Grand View Garden Map</div>
+                        <div style="color: #666;">Click on location markers to start exploring</div>
+                    </div>
+                `;
+            } else {
+                errorMsg.innerHTML = `
+                    <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;">
+                        <div style="font-size: 48px; margin-bottom: 20px;">🏮</div>
+                        <div style="font-size: 1.2rem; color: #d32f2f; margin-bottom: 10px;">大观园地图</div>
+                        <div style="color: #666;">点击地图上的景点标记开始探索</div>
+                    </div>
+                `;
+            }
+            mapContainer.appendChild(errorMsg);
+            
+            // 隐藏加载动画
+            setTimeout(() => {
+                document.getElementById('loadingOverlay').classList.add('hidden');
+            }, 500);
+        }
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始状态：所有地点都未解锁
+            unlockedLocations = {};
+            
+            // 更新进度（初始为0%）
+            updateProgress();
+            
+            // 更新所有热点样式
+            updateAllHotspotsStyle();
+            
+            // 清空已解锁的习俗卡片
+            document.getElementById('unlocked-customs').innerHTML = '';
+            
+            // 为热点区域添加点击事件
+            Object.keys(locations).forEach(locationName => {
+                const hotspotId = locations[locationName].hotspotId;
+                const hotspot = document.getElementById(hotspotId);
+                if (hotspot) {
+                    hotspot.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        showLocationPopup(locationName);
+                    });
+                    
+                    // 设置热点图标
+                    const iconElement = hotspot.querySelector('.location-icon');
+                    if (iconElement) {
+                        iconElement.textContent = locations[locationName].plantIcon;
+                    }
+                }
+            });
+            
+            // 添加事件监听器
+            document.getElementById('close-popup').addEventListener('click', closePopup);
+            document.getElementById('close-popup-btn').addEventListener('click', closePopup);
+            document.getElementById('explore-btn').addEventListener('click', exploreLocation);
+            document.getElementById('submit-answer').addEventListener('click', submitAnswer);
+            document.getElementById('languageBtn').addEventListener('click', toggleLanguage);
+            
+            // 添加回车键提交支持
+            document.getElementById('riddle-answer').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    submitAnswer();
+                }
+            });
+            
+            // 点击地图空白处关闭弹出卡片
+            document.querySelector('.map-container').addEventListener('click', function(e) {
+                if (e.target.classList.contains('map-container')) {
+                    closePopup();
+                }
+            });
+            
+            // 设置选项卡系统
+            setupTabSystem();
+            
+            // 关闭恭喜动画
+            document.getElementById('closeCelebration').addEventListener('click', function() {
+                document.getElementById('congratulationsOverlay').classList.remove('active');
+            });
+            
+            // 点击恭喜动画外部关闭
+            document.getElementById('congratulationsOverlay').addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.classList.remove('active');
+                }
+            });
+            
+            // 隐藏加载动画
+            setTimeout(() => {
+                document.getElementById('loadingOverlay').classList.add('hidden');
+            }, 1000);
+            
+            // 初始化语言状态
+            updateLanguage();
+        });
+    </script>
+</body>
+</html>
